@@ -3,7 +3,8 @@ import NavBar from "./NavBar";
 import Footer from "./Footer";
 import About from "./About";
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import api from "../api";
 
 
 function Search() {
@@ -11,9 +12,54 @@ function Search() {
   const [searchId, setSearchId] = useState("");
   const [radius, setRadius] = useState(1.0);
 
+  const [numbers, setNumbers] = useState([]);
+  const [place, setPlace] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    api.get("/api/buses/numbers")
+      .then((res) => setNumbers(res.data))
+      .catch(() => setNumbers([]));
+  }, []);
+
+  const showNearby = (lat, lng) =>
+    navigate("/map", { state: { mode: "nearby", radius, lat, lng } });
+
+  const useMyLocation = () => {
+    if (!navigator.geolocation) {
+      setMessage("Location is not supported. Type a place instead.");
+      return;
+    }
+    setMessage("Finding your location...");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => showNearby(pos.coords.latitude, pos.coords.longitude),
+      () => setMessage("Location not allowed. Type a place instead."),
+      { timeout: 10000 }
+    );
+  };
+
+  const usePlace = async () => {
+    if (!place.trim()) return;
+    setMessage("Searching...");
+    try {
+      const res = await fetch(
+        "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" +
+          encodeURIComponent(place)
+      );
+      const found = await res.json();
+      if (!found.length) {
+        setMessage("Place not found. Try adding the city name.");
+        return;
+      }
+      showNearby(Number(found[0].lat), Number(found[0].lon));
+    } catch {
+      setMessage("Could not search. Please try again.");
+    }
+  };
+
   const handleSearch = (mode) => {
     if (mode === "single" && !searchId) {
-      alert("Please enter a bus ID first");
+      alert("Please enter a bus number first");
       return;
     }
     
@@ -79,9 +125,19 @@ function Search() {
                     <path d="m21 21-4.3-4.3"></path>
                   </g>
                 </svg>
-                <input type="search" required placeholder="Search"
+                <input type="search" list="bus-list" required placeholder="Bus number"
                 value={searchId}
                 onChange={(e) => setSearchId(e.target.value)}/>
+                <datalist id="bus-list">
+                  {numbers
+                    .filter((b) => b.number.toUpperCase().includes(searchId.toUpperCase()))
+                    .slice(0, 100)
+                    .map((b) => (
+                    <option key={b.number} value={b.number}>
+                      {b.active ? "Running now" : "Not reporting"}
+                    </option>
+                  ))}
+                </datalist>
               </label>
               <button 
               type="button"
@@ -97,10 +153,33 @@ function Search() {
           </dialog>
 
           <button 
-          onClick={() => handleSearch("nearby")}
+          onClick={() => { setMessage(""); document.getElementById("nearby_modal").showModal(); }}
           className="border-2 rounded-3xl flex p-4 sm:p-5 text-base sm:text-xl cursor-pointer bg-red-600 border-b-blue-950 shadow-2xl  text-white hover:bg-red-800">
             NearBy Buses
           </button>
+          <dialog id="nearby_modal" className="modal">
+            <div className="modal-box flex flex-col gap-3 bg-white text-black w-[300px] sm:w-[400px]">
+              <h3 className="font-bold text-lg">Where should we look?</h3>
+              <button type="button" onClick={useMyLocation}
+                className="btn bg-red-600 text-white hover:bg-red-800">
+                Use my current location
+              </button>
+              <p className="text-center">or</p>
+              <input type="text" value={place} placeholder="e.g. Connaught Place, Delhi"
+                className="input w-full bg-white text-black border-black"
+                onChange={(e) => setPlace(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && usePlace()} />
+              <button type="button" onClick={usePlace}
+                className="btn bg-red-600 text-white hover:bg-red-800">
+                Show buses there
+              </button>
+              <p className="text-sm text-red-700">{message}</p>
+            </div>
+            <form method="dialog" className="modal-backdrop">
+              <button>close</button>
+            </form>
+          </dialog>
+
           <button 
           onClick={() => handleSearch("all")}
           className="border-2 rounded-3xl flex p-4 sm:p-5 text-base sm:text-xl cursor-pointer bg-red-600 border-b-blue-950 shadow-2xl  text-white hover:bg-red-800">

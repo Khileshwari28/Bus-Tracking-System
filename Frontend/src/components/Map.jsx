@@ -1,118 +1,92 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+import api from "../api";
 
-// Fix default marker icons
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: markerIcon2x,
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow
-});
+const INDIA = [22.5, 79];
+const DEFAULT_POINT = [28.6315, 77.2167]; // Delhi
 
-const busIcon = new L.Icon({
-  iconUrl: "https://cdn-icons-png.freepik.com/512/11529/11529542.png",
-  iconSize: [32, 32],
-  iconAnchor: [16, 16],
-});
-
-export default function Map({ searchMode, searchId, radius = 1.0 }) {
+export default function Map({ searchMode, searchId, radius = 1.0, start }) {
+  const boxRef = useRef(null);
   const mapRef = useRef(null);
-  const markerLayerRef = useRef(null);
-  const [mapInitialized, setMapInitialized] = useState(false);
-
-  const allBuses = [
-    { id: 1, lat: 23.27614, lng: 77.341973, name: "Bus 1" },
-    { id: 2, lat: 23.28614, lng: 77.351973, name: "Bus 2" },
-    { id: 3, lat: 23.28583, lng: 77.35554, name: "Bus 3" },
-    { id: 4, lat: 23.25191, lng: 77.46682, name: "Bus 4" },
-    { id: 5, lat: 23.26512, lng: 77.47131, name: "Bus 5" },
-  ];
-  
-
-   const calculateDistance = (lat1, lon1, lat2, lon2) => {
-    const R = 6371; // Earth's radius in km
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = 
-      Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
-      Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return R * c;
-  };
-
-  const getVisibleBuses = () => {
-    if (!searchMode) return [];
-  
-    if (searchMode === "single") {
-      return allBuses.filter(bus => bus.id === parseInt(searchId));  // fix: parseInt
-    }
-  
-    if (searchMode === "nearby" && mapRef.current) {
-      const center = mapRef.current.getCenter();
-      return allBuses.filter(bus => {
-        const distance = calculateDistance(center.lat, center.lng, bus.lat, bus.lng);
-        return distance <= radius;
-      });
-    }
-  
-    if (searchMode === "all") {
-      return allBuses;
-    }
-  
-    return [];
-  };
-  
-
+  const busLayer = useRef(null);
+  const meLayer = useRef(null);
+  const [me, setMe] = useState(start || DEFAULT_POINT); // click the map to change
+  const [status, setStatus] = useState("Loading buses...");
 
   useEffect(() => {
-    const mapContainer = document.getElementById('leaflet-map');
-    
-    // Reset map if already initialized
-    if (mapContainer && mapContainer._leaflet_id) {
-      mapContainer._leaflet_id = null;
-    }
-  
-    if (!mapRef.current) {
-      const map = L.map("leaflet-map").setView([23.27614, 77.341973], 13);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-      }).addTo(map);
-  
-      mapRef.current = map;
-      markerLayerRef.current = L.layerGroup().addTo(map);
-      setMapInitialized(true);
-    }
+    const map = L.map(boxRef.current, { preferCanvas: true }).setView(start || INDIA, start ? 13 : 5);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
+    map.on("click", (e) => setMe([e.latlng.lat, e.latlng.lng]));
+    busLayer.current = L.layerGroup().addTo(map);
+    meLayer.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    return () => map.remove();
   }, []);
-  
-
-
 
   useEffect(() => {
-    if (!mapInitialized || !markerLayerRef.current) return;
-    const visibleBuses = getVisibleBuses();
-    console.log("Visible buses:", visibleBuses); // check this
-    if (!Array.isArray(visibleBuses)) return;    // safeguard
-    
-    markerLayerRef.current.clearLayers();
-
-    visibleBuses.forEach(bus => {
-      L.marker([bus.lat, bus.lng], { icon: busIcon })
-        .addTo(markerLayerRef.current)
-        .bindPopup(`<b>${bus.name}</b><br>ID: ${bus.id}`);
-    });
-
-    if (visibleBuses.length === 1) {
-      mapRef.current.setView([visibleBuses[0].lat, visibleBuses[0].lng], 15);
-    } else if (visibleBuses.length > 1) {
-      const bounds = L.latLngBounds(visibleBuses.map(b => [b.lat, b.lng]));
-      mapRef.current.fitBounds(bounds, { padding: [50, 50] });
+    if (!searchMode) {
+      setStatus("Go back and choose a search.");
+      return;
     }
-  }, [searchMode, searchId, radius, mapInitialized]);
+    let cancelled = false;
+    let firstLoad = true;
 
-  return <div id="leaflet-map" className="w-full h-screen" />;
+    meLayer.current.clearLayers();
+    if (searchMode === "nearby") {
+      const circle = L.circle(me, { radius: radius * 1000, color: "red" }).addTo(meLayer.current);
+      mapRef.current.fitBounds(circle.getBounds());
+    }
+
+    const load = async () => {
+      let url = "/api/buses";
+      let params = {};
+      if (searchMode === "single") {
+        url = "/api/buses/search";
+        params = { number: searchId };
+      } else if (searchMode === "nearby") {
+        url = "/api/buses/nearby";
+        params = { lat: me[0], lng: me[1], radius };
+      }
+
+      try {
+        const { data } = await api.get(url, { params });
+        if (cancelled) return;
+        busLayer.current.clearLayers();
+        data.forEach((bus) => {
+          const popup = document.createElement("b");
+          popup.textContent = bus.number;
+          L.circleMarker([bus.lat, bus.lng], { radius: 4, color: "#c20a16", fillOpacity: 0.8 })
+            .bindPopup(popup)
+            .addTo(busLayer.current);
+        });
+        setStatus(data.length ? `${data.length} bus(es) found` : searchMode === "single" ? "This bus is not reporting right now" : "No buses found");
+        if (firstLoad && searchMode !== "nearby" && data.length) {
+          mapRef.current.fitBounds(data.map((b) => [b.lat, b.lng]), { maxZoom: 15 });
+        }
+        firstLoad = false;
+      } catch {
+        if (!cancelled) setStatus("Could not load buses");
+      }
+    };
+
+    load();
+    const timer = setInterval(load, 20000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [searchMode, searchId, radius, me]);
+
+  return (
+    <div className="relative w-full h-screen">
+      <div ref={boxRef} className="w-full h-full" />
+      <div className="absolute bottom-6 left-4 z-[1000] bg-white text-black px-3 py-2 rounded shadow">
+        {status}
+        {searchMode === "nearby" && " (click the map to set your location)"}
+      </div>
+    </div>
+  );
 }

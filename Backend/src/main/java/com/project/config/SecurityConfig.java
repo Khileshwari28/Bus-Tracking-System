@@ -18,7 +18,10 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/login",
                                 "/api/admin/login",
-                                "/api/admin/**"
+                                "/api/admin/**",
+                                "/api/buses",
+                                "/api/buses/**",
+                                "/error"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
