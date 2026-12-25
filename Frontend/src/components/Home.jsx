@@ -1,25 +1,21 @@
-import React from "react";
 import NavBar from "./NavBar";
 import Footer from "./Footer";
-import Content from "./Content";
+import Login from "./Login";
 
-function Home() {
+export default function Home() {
   return (
-    <>
-    <div className="flex flex-col h-screen bg-[#c20a16]">
-      {/* NavBar - Always at the top */}
+    <div className="flex min-h-screen flex-col">
       <NavBar />
-
-      {/* Content - Will take up the remaining space */}
-      <div className="flex-grow ">
-        <Content />
-      </div>
-
-      {/* Footer - Always at the bottom */}
+      <main className="flex flex-1 items-center bg-white">
+        <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 py-14 md:grid-cols-2 md:py-24">
+          <div>
+            <h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-6xl">Buses run late. You won’t.</h1>
+            <p className="mt-4 max-w-md text-lg text-slate-600">See where your bus is on the map and leave for the stop at the right time.</p>
+          </div>
+          <Login />
+        </div>
+      </main>
       <Footer />
     </div>
-    </>
   );
 }
-
-export default Home;

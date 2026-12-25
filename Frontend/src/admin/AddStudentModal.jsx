@@ -26,7 +26,7 @@ const AddStudentModal = ({ onClose, onAdded }) => {
         </label>
         <input
           className="w-full border border-slate-300 rounded px-3 py-2 mb-4
-                     focus:outline-none focus:ring-2 focus:ring-indigo-500 text-stone-700"
+                     focus:outline-none focus:ring-2 focus:ring-brand text-stone-700"
           placeholder="e.g. LNCCBTC11077"
           value={enrollmentNumber}
           onChange={(e) => setEnrollmentNumber(e.target.value)}
@@ -37,7 +37,7 @@ const AddStudentModal = ({ onClose, onAdded }) => {
         </label>
         <input
           className="w-full border border-slate-300 rounded px-3 py-2 mb-6
-                     focus:outline-none focus:ring-2 focus:ring-indigo-500 text-stone-700"
+                     focus:outline-none focus:ring-2 focus:ring-brand text-stone-700"
           placeholder="Set password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -54,8 +54,8 @@ const AddStudentModal = ({ onClose, onAdded }) => {
 
           <button
             onClick={handleAdd}
-            className="bg-indigo-600 text-white px-4 py-2 rounded
-                       hover:bg-indigo-700 transition"
+            className="bg-brand text-white px-4 py-2 rounded
+                       hover:bg-blue-700 transition"
           >
             Add Student
           </button>

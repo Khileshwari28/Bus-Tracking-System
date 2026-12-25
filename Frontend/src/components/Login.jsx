@@ -1,105 +1,58 @@
-import React, { useState } from "react";
-import api from "../api"; 
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../api";
 
-const Login = () => {
-  const navigate = useNavigate();
-
-  const [enrollmentNumber, setEnrollmentNumber] = useState("");
-  const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState("");
-
-  const handleSubmit = async (e) => {
-  e.preventDefault();
-
-  try {
-    const response = await api.post(
-      "/api/auth/login",
-      null,
-      { params: { enrollmentNumber, password } }
-    );
-
-    // ✅ Normalize backend response
-    const msg =
-      typeof response.data === "string"
-        ? response.data
-        : response.data?.message;
-
-    if (msg === "Login Successful") {
-      localStorage.setItem("token", "student-auth");
-      navigate("/search");
-    } else {
-      setMessageType("error");
-      setMessage(msg || "Login failed");
-    }
-  } catch (error) {
-    setMessageType("error");
-
-    if (error.response) {
-      setMessage(error.response.data || "Invalid credentials");
-    } else if (error.request) {
-      setMessage("No response from server");
-    } else {
-      setMessage("Unexpected error occurred");
-    }
-  }
+const ROLES = {
+  student: { label: "Student", url: "/api/auth/login", key: "enrollmentNumber", id: "Enrollment number", ok: "Login Successful", token: "student-auth", to: "/search" },
+  admin: { label: "Admin", url: "/api/admin/login", key: "adminId", id: "Admin ID", ok: "Admin Login Successful", token: "admin-auth", to: "/admin-dashboard" },
 };
+
+export default function Login() {
+  const navigate = useNavigate();
+  const [role, setRole] = useState("student");
+  const [userId, setUserId] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const r = ROLES[role];
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const { data } = await api.post(r.url, null, { params: { [r.key]: userId, password } });
+      const msg = typeof data === "string" ? data : data?.message;
+      if (msg === r.ok) {
+        localStorage.setItem("token", data?.token || r.token);
+        navigate(r.to);
+      } else setError(msg || "Login failed. Try again.");
+    } catch (err) {
+      setError(err.response ? "Login failed. Check your details and try again." : "Can’t reach the server. Check your connection.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <div className="flex flex-col text-red-700">
-      <form onSubmit={handleSubmit} className="bg-white p-8 rounded-xl w-full">
-        <h2 className="text-3xl font-bold mb-6 text-center">--Login--</h2>
-
-        <div className="mb-4">
-          <label className="block text-md font-medium mb-1 text-left">
-            Enrollment No.
-          </label>
-          <input
-            type="text"
-            value={enrollmentNumber}
-            onChange={(e) => setEnrollmentNumber(e.target.value)}
-            required
-            className="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Enter your Enrollment No."
-          />
-        </div>
-
-        <div className="mb-6">
-          <label className="block text-md font-medium mb-1 text-left">
-            Password
-          </label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            className="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            placeholder="Enter your password"
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="w-full bg-red-900 text-white py-2 rounded-md hover:bg-red-600 transition"
-        >
-          Log In
-        </button>
-
-        {message && (
-          <p
-            className={`mt-4 text-center font-semibold text-lg ${
-              messageType === "success"
-                ? "text-green-600"
-                : "text-red-700"
-            }`}
-          >
-            {message}
-          </p>
-        )}
-      </form>
-    </div>
+    <form onSubmit={submit} className="card-x w-full max-w-md text-ink shadow-lg shadow-slate-200">
+      <div className="mb-6 grid grid-cols-2 rounded-lg bg-paper p-1">
+        {Object.entries(ROLES).map(([k, v]) => (
+          <button type="button" key={k} aria-pressed={role === k} disabled={busy}
+            onClick={() => { setRole(k); setUserId(""); setPassword(""); setError(""); }}
+            className={`cursor-pointer rounded-md py-2 font-semibold ${role === k ? "bg-white shadow" : "text-slate-500"}`}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+      <label className="mb-4 block font-semibold">{r.id}
+        <input className="field mt-1 font-normal" value={userId} onChange={(e) => setUserId(e.target.value)} autoComplete="username" required />
+      </label>
+      <label className="mb-5 block font-semibold">Password
+        <input type="password" className="field mt-1 font-normal" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+      </label>
+      <button className="cta w-full" disabled={busy}>{busy ? "Logging in…" : "Log in"}</button>
+      {error && <p role="alert" className="mt-4 text-red-600">{error}</p>}
+    </form>
   );
-};
-
-export default Login;
+}

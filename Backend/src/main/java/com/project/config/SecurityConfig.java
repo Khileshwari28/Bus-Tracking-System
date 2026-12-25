@@ -21,6 +21,7 @@ public class SecurityConfig {
                                 "/api/admin/**",
                                 "/api/buses",
                                 "/api/buses/**",
+                                "/api/announcements",
                                 "/error"
                         ).permitAll()
                         .anyRequest().authenticated()

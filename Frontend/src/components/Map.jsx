@@ -36,7 +36,7 @@ export default function Map({ searchMode, searchId, radius = 1.0, start }) {
 
     meLayer.current.clearLayers();
     if (searchMode === "nearby") {
-      const circle = L.circle(me, { radius: radius * 1000, color: "red" }).addTo(meLayer.current);
+      const circle = L.circle(me, { radius: radius * 1000, color: "#2563eb" }).addTo(meLayer.current);
       mapRef.current.fitBounds(circle.getBounds());
     }
 
@@ -58,7 +58,7 @@ export default function Map({ searchMode, searchId, radius = 1.0, start }) {
         data.forEach((bus) => {
           const popup = document.createElement("b");
           popup.textContent = bus.number;
-          L.circleMarker([bus.lat, bus.lng], { radius: 4, color: "#c20a16", fillOpacity: 0.8 })
+          L.circleMarker([bus.lat, bus.lng], { radius: 6, color: "#ffffff", weight: 2, fillColor: "#2563eb", fillOpacity: 1 })
             .bindPopup(popup)
             .addTo(busLayer.current);
         });
@@ -83,7 +83,7 @@ export default function Map({ searchMode, searchId, radius = 1.0, start }) {
   return (
     <div className="relative w-full h-screen">
       <div ref={boxRef} className="w-full h-full" />
-      <div className="absolute bottom-6 left-4 z-[1000] bg-white text-black px-3 py-2 rounded shadow">
+      <div className="absolute bottom-6 left-4 z-[1000] right-4 w-fit rounded-xl bg-white px-4 py-3 font-semibold text-ink shadow-lg">
         {status}
         {searchMode === "nearby" && " (click the map to set your location)"}
       </div>

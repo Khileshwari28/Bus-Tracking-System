@@ -12,6 +12,28 @@ const Students = () => {
 
 
 
+    const [query, setQuery] = useState("");
+    const [imported, setImported] = useState("");
+
+    // CSV lines: enrollmentNumber,password
+    const importCsv = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        let added = 0, failed = 0;
+        for (const line of (await file.text()).split(/\r?\n/).filter((l) => l.trim())) {
+            const [enrollmentNumber, password] = line.split(",").map((v) => v.trim());
+            if (enrollmentNumber?.toLowerCase() === "enrollmentnumber") continue;
+            try {
+                if (!enrollmentNumber || !password) throw new Error();
+                await api.post("api/admin/students", { enrollmentNumber, password });
+                added++;
+            } catch { failed++; }
+        }
+        setImported(`${added} added, ${failed} skipped.`);
+        e.target.value = "";
+        fetchStudents();
+    };
+
     const fetchStudents = async () => {
         const res = await api.get("api/admin/students");
         setStudents(res.data);
@@ -94,11 +116,17 @@ const Students = () => {
 
                 <button
                     onClick={() => setShowAdd(true)}
-                    className="bg-indigo-600 text-white px-5 py-2.5 rounded-lg
-                     shadow hover:bg-indigo-700 transition"
+                    className="bg-brand text-white px-5 py-2.5 rounded-lg
+                     shadow hover:bg-blue-700 transition"
                 >
                     + Add Student
                 </button>
+            </div>
+
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+                <input className="field max-w-xs" placeholder="Search enrollment number" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <label>Import CSV <input type="file" accept=".csv" onChange={importCsv} /></label>
+                <span role="status">{imported}</span>
             </div>
 
             {/* Table */}
@@ -115,7 +143,6 @@ const Students = () => {
                         <tr>
                             <th className="p-4 text-center">#</th>
                             <th className="p-4 text-left">Enrollment No.</th>
-                            <th className="p-4 text-left">Password</th>
                             <th className="p-4 text-center">Change Password</th>
                             <th className="p-4 text-center">Status (Click to Enable/Disable)</th>
                             <th className="p-4 text-center">Delete</th>
@@ -123,7 +150,7 @@ const Students = () => {
                     </thead>
 
                     <tbody>
-                        {students.map((s, index) => (
+                        {students.filter((s) => s.enrollmentNumber.toLowerCase().includes(query.toLowerCase())).map((s, index) => (
                             <tr
                                 key={s.id}
                                 className="border-t hover:bg-slate-50 transition"
@@ -138,13 +165,8 @@ const Students = () => {
                                     {s.enrollmentNumber}
                                 </td>
 
-                                {/* Password */}
-                                <td className="p-4 font-mono text-slate-700">
-                                    {s.password}
-                                </td>
-
                                 {/* Change Password */}
-                                <td className="  rounded p-4 text-center space-x-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-stone-700">
+                                <td className="  rounded p-4 text-center space-x-2 focus:outline-none focus:ring-2 focus:ring-brand text-stone-700">
                                     <input
                                         type="text"
                                         placeholder="New password"
@@ -162,7 +184,7 @@ const Students = () => {
 
                                     <button
                                         onClick={() => confirmUpdate(s)}
-                                        className="bg-indigo-600 text-white px-3 py-1 rounded"
+                                        className="bg-brand text-white px-3 py-1 rounded"
                                     >
                                         Update
                                     </button>
@@ -246,8 +268,8 @@ const Students = () => {
                             <button
                                 onClick={handleConfirmAction}
                                 className={`px-4 py-2 rounded text-white ${confirmType === "delete"
-                                        ? "bg-red-600 hover:bg-red-800"
-                                        : "bg-indigo-600 hover:bg-indigo-700"
+                                        ? "bg-red-600 hover:bg-red-700"
+                                        : "bg-brand hover:bg-red-700"
                                     }`}
                             >
                                 Confirm
